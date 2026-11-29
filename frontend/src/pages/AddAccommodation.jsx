@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useNavigate } from "react-router-dom";
 
 const AMENITY_OPTIONS = [
   "Uncapped Wi-Fi",
@@ -9,12 +10,41 @@ const AMENITY_OPTIONS = [
   "NSFAS Accredited",
 ];
 
+const AREA_DETAILS = {
+  Braamfontein: {
+    city: "Johannesburg",
+    suburb: "Braamfontein",
+  },
+  "Auckland Park": {
+    city: "Johannesburg",
+    suburb: "Auckland Park",
+  },
+  Doornfontein: {
+    city: "Johannesburg",
+    suburb: "Doornfontein",
+  },
+  "Johannesburg CBD": {
+    city: "Johannesburg",
+    suburb: "Johannesburg CBD",
+  },
+  Hatfield: {
+    city: "Pretoria",
+    suburb: "Hatfield",
+  },
+};
+
+
 const labelClass = "mb-1.5 block text-sm font-medium text-[#1E293B]";
 
 const inputClass =
   "h-[45px] w-full rounded-2xl border border-[#E2E8F0] bg-white px-3.5 text-sm text-[#1E293B] outline-none transition-colors duration-200 placeholder:text-[#94A3B8] focus:border-[#087CFF] focus:ring-2 focus:ring-[#DBEAFE]";
 
 export default function AddAccommodation() {
+  const navigate = useNavigate();
+
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [error, setError] = useState("");
+
   const [formData, setFormData] = useState({
     name: "",
     address: "",
@@ -51,12 +81,52 @@ export default function AddAccommodation() {
     }));
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
 
-    // Ready to connect to Durandt's Express POST /api/accommodations endpoint
-    console.log("Submitting accommodation payload:", formData);
-    setSubmitted(true);
+    try {
+      setIsSubmitting(true);
+      setError("");
+
+      const payload = {
+        name: formData.name.trim(),
+        city: AREA_DETAILS[formData.area].city,
+        suburb: AREA_DETAILS[formData.area].suburb,
+        address: formData.address.trim(),
+        monthly_rent: Number(formData.price),
+        verification_status: "Unverified",
+        rooms_available: Number(formData.availableBeds),
+      };
+
+      const response = await fetch(
+        `${import.meta.env.VITE_API_URL || "http://localhost:3000"}/api/properties`,
+          {
+            method: "POST",
+            credentials: "include",
+            headers: {
+              "Content-Type": "application/json",
+            },
+              body: JSON.stringify(payload),
+          }
+      );
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(
+          data.message || data.error || "Failed to create accommodation"
+        );
+      }
+
+      setSubmitted(true);
+
+    } catch (error) {
+        console.error("Create accommodation error:", error);
+        setError(error.message);
+
+    } finally {
+        setIsSubmitting(false);
+    }
   };
 
   if (submitted) {
@@ -69,12 +139,13 @@ export default function AddAccommodation() {
           </div>
 
           <h2 className="mt-5 text-2xl font-bold text-[#0F172A]">
-            Listing Submitted for Review
+            Accommodation Added Successfully
           </h2>
 
           <p className="mt-3 text-sm leading-6 text-[#64748B]">
-            Thank you! Your accommodation details have been sent to our Admin
-            team for{" "}
+            The accommodation has been saved successfully and is currently
+            marked as Unverified. You can manage its verification status
+            from the accommodation dashboard.
             <span className="font-semibold text-[#1E293B]">
               Platform Verification
             </span>{" "}
@@ -86,10 +157,10 @@ export default function AddAccommodation() {
           </p>
 
           <button
-            onClick={() => setSubmitted(false)}
+            onClick={() => navigate("/admin/properties")}
             className="mt-6 w-full rounded-2xl bg-[#087CFF] px-4 py-3 text-sm font-semibold text-white transition-colors duration-200 hover:bg-[#006BE6]"
           >
-            Submit Another Property
+            Back to Accommodation
           </button>
         </div>
       </div>
@@ -156,7 +227,7 @@ export default function AddAccommodation() {
                   <option value="Auckland Park">Auckland Park</option>
                   <option value="Doornfontein">Doornfontein</option>
                   <option value="Johannesburg CBD">Johannesburg CBD</option>
-                  <option value="Pretoria / Hatfield">
+                  <option value="Hatfield">
                     Pretoria / Hatfield
                   </option>
                 </select>
@@ -421,11 +492,22 @@ export default function AddAccommodation() {
           </div>
 
           {/* SUBMIT */}
+          {error && (
+            <div className="rounded-xl border border-red-200 bg-red-50 p-4">
+              <p className="text-sm font-medium text-red-600">
+                {error}
+              </p>
+            </div>
+          )}
+
           <button
             type="submit"
-            className="w-full rounded-2xl bg-[#087CFF] px-4 py-3 text-sm font-semibold text-white transition-colors duration-200 hover:bg-[#006BE6]"
+            disabled={isSubmitting}
+            className="w-full rounded-2xl bg-[#087CFF] px-4 py-3 text-sm font-semibold text-white transition-colors duration-200 hover:bg-[#006BE6] disabled:cursor-not-allowed disabled:opacity-60"
           >
-            Submit Accommodation for Verification
+            {isSubmitting
+              ? "Adding Accommodation..."
+              : "Add Accommodation"}
           </button>
 
         </form>

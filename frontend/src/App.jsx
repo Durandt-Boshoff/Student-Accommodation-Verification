@@ -26,6 +26,7 @@ import AddAccommodation from "./pages/AddAccommodation";
 // Member 4: Admin pages
 import AdminDashboard from "./pages/admin/adminDashboard";
 import ManageAccommodation from "./pages/admin/manageAccommodation";
+import EditAccommodation from "./pages/admin/EditAccommodation.jsx";
 
 import TermsAndConditions from "./pages/TermsAndConditions.jsx";
 import PrivacyPolicy from "./pages/PrivacyPolicy.jsx";
@@ -89,6 +90,11 @@ function App() {
           <Route
             path="/admin/properties/new"
             element={<AddAccommodation />}
+          />
+
+          <Route
+            path="/admin/properties/:id/edit"
+            element={<EditAccommodation />}
           />
         </Route>
 

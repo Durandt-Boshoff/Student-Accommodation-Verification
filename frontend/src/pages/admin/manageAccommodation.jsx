@@ -1,75 +1,113 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import Sidebar from "../../tempComponents/sidebar";
 
 function ManageAccommodation({ onLogout }) {
     const [isSidebarOpen, setIsSidebarOpen] = useState(false);
     const [searchTerm, setSearchTerm] = useState("");
+    const [accommodations, setAccommodation] = useState([]);
+    const [isLoading, setIsLoading] = useState(true);
+    const [error, setError] = useState("")
+    const [deletingId, setDeletingId] = useState(null);
 
     const navigate = useNavigate();
 
-    const [accommodations, setAccommodation] = useState([
-        {
-            id: 1,
-            name: "Braam Student Lodge",
-            area: "Braamfontein",
-            price: "R4,500",
-            status: "Verified",
-        },
-        {
-            id: 2,
-            name: "Rose View Student Residence",
-            area: "Braamfontein",
-            price: "R3,800",
-            status: "Pending",
-        },
-        {
-            id: 3,
-            name: "Parkside Student Accommodation",
-            area: "Braamfontein",
-            price: "R4,200",
-            status: "Unverified",
-        },
-        {
-            id: 4,
-            name: "Campus View Residence",
-            area: "Braamfontein",
-            price: "R5,000",
-            status: "Verified",
-        },
-    ]);
 
-    const handleDelete = (id) => {
+    useEffect(() => {
+        const fetchAccommadations = async () => {
+            try {
+                setIsLoading(true);
+                setError("");
+
+                const response = await fetch(
+                    `${import.meta.env.VITE_API_URL || "http://localhost:3000"}/api/properties`
+                );
+
+                const data = await response.json();
+
+                if (!response.ok) {
+                    throw new Error(
+                        data.message || "Failed to load accommodations"
+                    );
+                }
+
+                setAccommodation(data);
+
+            } catch (error) {
+                console.error("Error fetching accommodations:", error);
+                setError(error.message);
+            } finally {
+                setIsLoading(false);
+            }
+        };
+
+        fetchAccommadations();
+    }, []);
+
+    const handleDelete = async (id) => {
         const confirmDelete = window.confirm(
             "Are you sure you want to delete this accommodation?"
         );
 
-        if (confirmDelete) {
+        if (!confirmDelete) return;
+
+        try {
+            setDeletingId(id);
+
+            const response = await fetch(
+                `${import.meta.env.VITE_API_URL || "http://localhost:3000"}/api/properties/${id}`,
+                {
+                    method: "DELETE",
+                    credentials: "include",
+                }
+            );
+
+            const data = await response.json();
+
+            if (!response.ok) {
+                throw new Error(
+                    data.message || data.error || "Failed to delete accommodation"
+                );
+            }
+
             setAccommodation((currentAccommodations) =>
                 currentAccommodations.filter(
                     (accommodation) => accommodation.id !== id
                 )
             );
+
+        } catch (error) {
+            console.error("Delete accommodation error:", error);
+
+            window.alert(error.message);
+        } finally {
+            setDeletingId(null);
         }
     };
 
     // Filter accommodation listings using the search term
     const filteredAccommodations = accommodations.filter((accommodation) =>
-        `${accommodation.name} ${accommodation.area} ${accommodation.status}`
+        `${accommodation.name} ${accommodation.city} ${accommodation.suburb || ""} ${accommodation.verification_status}`
             .toLowerCase()
             .includes(searchTerm.toLowerCase().trim())
     );
 
-    // Calculate statistics from the current accommodation list
     const totalListings = accommodations.length;
+
     const verifiedCount = accommodations.filter(
-        (accommodation) => accommodation.status === "Verified"
+        (accommodation) => 
+            accommodation.verification_status === "Platform Verified" ||
+            accommodation.verification_status === "Institution Accredited"
     ).length;
+
     const pendingCount = accommodations.filter(
-        (accommodation) => accommodation.status === "Pending"
+        (accommodation) =>
+            accommodation.verification_status === "Pending"
     ).length;
+
     const unverifiedCount = accommodations.filter(
-        (accommodation) => accommodation.status === "Unverified"
+        (accommodation) =>
+            accommodation.verification_status === "Unverified"
     ).length;
 
     const cardClass =
@@ -206,7 +244,23 @@ function ManageAccommodation({ onLogout }) {
                         </div>
 
                         {/* Table Rows */}
-                        {filteredAccommodations.length > 0 ? (
+                        {isLoading ? (
+                            <div className="px-6 py-12 text-center">
+                                <p className="text-sm text-[#64748B]">
+                                    Loading accommodations...
+                                </p>
+                            </div>
+                        ) : error ? (
+                            <div className="px-6 py-12 text-center">
+                                <p className="text-sm font-semibold text-red-600">
+                                    Failed to load accommodations
+                                </p>
+
+                                <p className="mt-1 text-sm text-[#64748B]">
+                                    {error}
+                                </p>
+                            </div>
+                        ) : filteredAccommodations.length > 0 ? (
                             filteredAccommodations.map((accommodation) => (
                                 <div
                                     key={accommodation.id}
@@ -220,27 +274,28 @@ function ManageAccommodation({ onLogout }) {
 
                                     <div className="mt-2 md:mt-0">
                                         <p className="text-sm text-[#64748B]">
-                                            {accommodation.area}
+                                            {accommodation.suburb || accommodation.city}
                                         </p>
                                     </div>
 
                                     <div className="mt-2 md:mt-0">
                                         <p className="text-sm font-semibold text-[#1E293B]">
-                                            {accommodation.price}
+                                            {`R${Number(accommodation.monthly_rent).toLocaleString("en-ZA")}`}
                                         </p>
                                     </div>
 
                                     <div className="mt-3 md:mt-0">
                                         <span
                                             className={`inline-flex rounded-full px-3 py-1 text-xs font-semibold ${
-                                                accommodation.status === "Verified"
+                                                accommodation.verification_status === "Platform Verified" ||
+                                                accommodation.verification_status === "Institution Accredited"
                                                     ? "bg-[#EFF6FF] text-[#087CFF]"
-                                                    : accommodation.status === "Pending"
+                                                    : accommodation.verification_status === "Pending"
                                                         ? "bg-amber-50 text-amber-700"
                                                         : "bg-red-50 text-red-600"
                                             }`}
                                         >
-                                            {accommodation.status}
+                                            {accommodation.verification_status}
                                         </span>
                                     </div>
 
@@ -260,9 +315,10 @@ function ManageAccommodation({ onLogout }) {
                                             onClick={() =>
                                                 handleDelete(accommodation.id)
                                             }
-                                            className="rounded-xl border border-red-100 px-3 py-2 text-xs font-semibold text-red-600 transition-colors duration-200 hover:border-red-200 hover:bg-red-50"
+                                            disabled={deletingId === accommodation.id}
+                                            className="rounded-xl border border-red-100 px-3 py-2 text-xs font-semibold text-red-600 transition-colors duration-200 hover:border-red-200 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50"
                                         >
-                                            Delete
+                                            {deletingId === accommodation.id ? "Deleting..." : "Delete"}
                                         </button>
                                     </div>
                                 </div>
